@@ -186,6 +186,7 @@ def test_every_capability_names_a_served_route_family():
         "gateway-work": "/self/gateway-work",
         "cron-notifications": "/cron/notifications",
         "cron-bot-chat-reports": "/cron/notifications",
+        "cron-report-cards": "/cron/notifications",
         "cron-push-outcomes": "/cron/push-outcomes",
         "reply-sources": "/notifications/reply-sources",
         "chat-on-screen": "/notifications/on-screen",

@@ -17,7 +17,7 @@ from typing import Any, Callable, Iterator
 
 from hermes_constants import get_hermes_home
 
-from . import (pulse_asks, explicit_progress, bot_chat_adopt, bot_chat_desktop, browser_look, device_asks, call_tool, carried_display, call_watches, calls, chat_done_tool, chat_mute, chat_on_screen, clarify_loop, client, compaction_skip, conduit_first, conduit_here, cron_bot_chat, cron_push_outcomes, cron_recovery_scope, cron_runs, goal_continuations,
+from . import (pulse_asks, explicit_progress, bot_chat_adopt, bot_chat_desktop, browser_look, device_asks, call_tool, carried_display, call_watches, calls, chat_done_tool, chat_mute, chat_on_screen, clarify_loop, client, compaction_skip, conduit_first, conduit_here, cron_bot_chat, cron_push_outcomes, cron_report_cards, cron_recovery_scope, cron_runs, goal_continuations,
                desktop_selected, dictation_vocabulary, event_routes, event_routes_tool, feed_tool, forks, guest_rules, health_tool, helper_holds, helper_routes, hidden_silence, inbox_tool, leaked_calls, link_ask_tool, link_asks, live_activity, live_steps,
                location_tool, maps_tool, memory_scan, notifications_clear, notify_tool, page_tool, pc_control_tool, pet_say_tool, phone_tool, present_tool, profile_copies, project_pins, pulse, pulse_tag,
                quiet_turns, reactions, reply_sources, reply_speed, resume_trace, review_notices,
@@ -155,6 +155,9 @@ def register(ctx: Any) -> None:
     # A cron job delivered to a Bot Chat just shows its report there, no
     # turn, unless the user lets the bot act on it (cron_bot_chat).
     cron_bot_chat.install()
+    # A job delivered to an ordinary local chat can show its report there as
+    # a report card, when the user picks it (cron_report_cards).
+    cron_report_cards.install()
     # A hidden turn (Pulse's, a bot's wake) that Hermes' compaction catches
     # still goes on to the model, rather than ending on Hermes' status line
     # (compaction_skip).
@@ -1524,6 +1527,7 @@ def _unload() -> None:
     room_wakeups.uninstall()
     room_cleanup.uninstall()
     cron_bot_chat.uninstall()
+    cron_report_cards.uninstall()
     compaction_skip.uninstall()
     resume_trace.uninstall()
     hidden_silence.uninstall()

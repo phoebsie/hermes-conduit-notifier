@@ -611,6 +611,15 @@ notes:
     notification, as before this (unless that push already stood down while the job could be read:
     a job deleted mid-run still notifies once, notifier #1059). upstream/test_cron_bot_chat.py runs both jobs on the canary and checks the bot has the
     report on the user's next turn.
+  cron report cards in a local chat: >-
+    A job delivered to an ordinary local chat (deliver: local:<chat id>) can show its report as the card a
+    Bot Chat note is (cron_report_cards; issue 1806), when the user picks it for the job. The plugin wraps
+    cron.scheduler_delivery._deliver_result (and cron.scheduler's copy of it, while it is the same function) to
+    know whose report is being delivered, and gateway.session_cron.deliver_to_local_chat to put
+    cron_bot_chat.HEADER on the text it writes; Hermes still writes the note, through its own door. The body
+    is gateway.platforms.base.BasePlatformAdapter.extract_media and cron.scheduler_delivery._redact_cron_payload
+    run on the report again, used only when the text Hermes delivers holds it. Without any of them a report
+    goes as Hermes writes it (the route's shows_cards is false).
   plugin update around a running turn: >-
     The host-run update (feature map: "Conduit plugin update") asks
     gateway_lifecycle_guards.live_work (over _candidate_homes) what the gateway is running and

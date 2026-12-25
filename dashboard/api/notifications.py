@@ -24,7 +24,8 @@ router = core.router
 # runs, through cron_store.py (loaded by path: this module can't import the
 # plugin package). A run that answers [SILENT] never notifies either way. The
 # same file keeps the jobs delivered to a Bot Chat that let the bot act on
-# their report (cron_bot_chat); the rest just show it.
+# their report (cron_bot_chat); the rest just show it. And the jobs delivered to
+# an ordinary local chat that show their report as a report card (cron_report_cards).
 
 CRON_LIMIT = 60
 CRON_WINDOW_S = 60.0
@@ -77,28 +78,58 @@ def _cron_shows_reports() -> bool:
     return _shows_reports
 
 
-def cron_notifications() -> Dict[str, Any]:
-    store = _cron_store().CronStore(_cron_home())
+_shows_cards: Optional[bool] = None
+
+
+def _cron_shows_cards() -> bool:
+    """Whether this Hermes can show a local chat report as a card, as the
+    plugin's cron_report_cards.supported() decides it (this module can't
+    import the plugin package)."""
+    global _shows_cards
+    if _shows_cards is None:
+        try:
+            import importlib
+
+            _shows_cards = (callable(getattr(importlib.import_module("cron.scheduler_delivery"), "_deliver_result", None))
+                            and callable(getattr(importlib.import_module("gateway.session_cron"),
+                                                 "deliver_to_local_chat", None)))
+        except Exception:  # noqa: BLE001 - an older Hermes, or none here (tests)
+            _shows_cards = False
+    return _shows_cards
+
+
+def _cron_choices(store: Any) -> Dict[str, Any]:
     # "act": the jobs delivered to a Bot Chat whose report starts the bot's
     # turn; every other one just shows its report (cron_bot_chat), when this
-    # Hermes can ("shows_reports").
-    return {"muted": store.muted(), "act": store.acting(), "shows_reports": _cron_shows_reports()}
+    # Hermes can ("shows_reports"). "cards": the jobs delivered to an ordinary
+    # local chat whose report shows as a report card, as in a Bot Chat, when
+    # this Hermes can ("shows_cards"; cron_report_cards).
+    return {"muted": store.muted(), "act": store.acting(), "shows_reports": _cron_shows_reports(),
+            "cards": store.carded(), "shows_cards": _cron_shows_cards()}
+
+
+def cron_notifications() -> Dict[str, Any]:
+    return _cron_choices(_cron_store().CronStore(_cron_home()))
 
 
 def update_cron_notifications(body: Any) -> Dict[str, Any]:
-    """One job's choice: ``notify`` (its runs push) or ``act`` (its Bot
-    Chat report starts the bot's turn), one per request."""
-    if not isinstance(body, dict) or ("notify" in body) == ("act" in body):
-        raise core.TokenError(400, "Expected a JSON object with job_id and one of notify or act")
+    """One job's choice: ``notify`` (its runs push), ``act`` (its Bot Chat
+    report starts the bot's turn) or ``card`` (its local chat report shows as
+    a report card), one per request."""
+    choices = ("notify", "act", "card")
+    if not isinstance(body, dict) or sum(key in body for key in choices) != 1:
+        raise core.TokenError(400, "Expected a JSON object with job_id and one of notify, act or card")
     store = _cron_store().CronStore(_cron_home())
     try:
         if "notify" in body:
             store.set_notify(body.get("job_id"), body.get("notify"))
-        else:
+        elif "act" in body:
             store.set_act(body.get("job_id"), body.get("act"))
+        else:
+            store.set_card(body.get("job_id"), body.get("card"))
     except ValueError as exc:
         raise core.TokenError(400, str(exc))
-    return {"muted": store.muted(), "act": store.acting(), "shows_reports": _cron_shows_reports()}
+    return _cron_choices(store)
 
 
 async def _cron_route(profile: Optional[str], response: Response, fn: Callable[[], Dict[str, Any]],

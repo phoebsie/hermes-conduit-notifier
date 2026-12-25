@@ -16,6 +16,11 @@ its report there unless the user picks "Let the bot act on it" for it, whose
 id is kept under ``act`` (cron_bot_chat, hermes-conduit FEATURE_MAP "Cron
 jobs delivered to a bot"). A job that isn't listed just shows.
 
+A job delivered to an ordinary local chat (``deliver: local:<chat id>``) shows its
+report there as the plain note Hermes writes unless the user picks "Show as a report
+card" for it, whose id is kept under ``cards`` (cron_report_cards, notifier issue
+1806). A job that isn't listed keeps the plain note.
+
 State lives in the profile's ``conduit-cron.json`` beside the pairing state.
 The hooks (agent process) and the dashboard routes (dashboard process) both
 use this module: the dashboard loads it by path, so it imports nothing from
@@ -111,6 +116,31 @@ class CronStore:
                     acting.pop(next(iter(acting)))
             return list(acting)
 
+    def carded(self) -> list[str]:
+        """The jobs whose local chat report is shown as a report card, oldest choice first."""
+        return list(self._load()["cards"])
+
+    def shows_card(self, job_id: Any) -> bool:
+        clean = valid_job_id(job_id)
+        return clean is not None and clean in self._load()["cards"]
+
+    def set_card(self, job_id: Any, card: Any) -> list[str]:
+        """Whether one job's local chat report is shown as a report card; returns
+        the carded ids."""
+        clean = valid_job_id(job_id)
+        if clean is None:
+            raise ValueError("job_id must be a cron job id")
+        if not isinstance(card, bool):
+            raise ValueError("card must be true or false")
+        with self._locked() as state:
+            carded = state["cards"]
+            carded.pop(clean, None)
+            if card:
+                carded[clean] = self.clock()
+                while len(carded) > MAX_MUTED:
+                    carded.pop(next(iter(carded)))
+            return list(carded)
+
     def _load(self, *, for_write: bool = False) -> dict[str, Any]:
         try:
             raw = json.loads(self.path.read_text(encoding="utf-8"))
@@ -148,7 +178,7 @@ class CronStore:
 
 
 def _normalized(raw: Any) -> dict[str, Any]:
-    return {"version": VERSION, "muted": _ids(raw, "muted"), "act": _ids(raw, "act")}
+    return {"version": VERSION, "muted": _ids(raw, "muted"), "act": _ids(raw, "act"), "cards": _ids(raw, "cards")}
 
 
 def _ids(raw: Any, key: str) -> dict[str, float]:

@@ -310,6 +310,10 @@ ROUTE_CAPABILITIES = (
     # "act" on /cron/notifications: a job delivered to a Bot Chat just shows
     # its report there unless it lets the bot act on it (cron_bot_chat).
     "cron-bot-chat-reports",
+    # "cards" on /cron/notifications: a job delivered to an ordinary local chat
+    # can show its report there as a report card, as in a Bot Chat
+    # (cron_report_cards).
+    "cron-report-cards",
     # GET /cron/push-outcomes: what each scheduled run's push came to
     # (cron_push_outcomes.py, notifier issue 1490).
     "cron-push-outcomes",
